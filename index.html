@@ -1,0 +1,126 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Тренажер: One-Time Access</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg-color: #fdfaf6;
+            --card-bg: #ffffff;
+            --accent-blue: #a2cffe;
+            --text-main: #5a5a5a;
+        }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg-color); color: var(--text-main); margin: 0; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+        .card { background: var(--card-bg); max-width: 400px; width: 90%; padding: 30px; border-radius: 25px; box-shadow: 0 10px 40px rgba(0,0,0,0.08); border: 1px solid #eee; text-align: center; }
+        .lock-input { padding: 15px; border: 2px solid #eee; border-radius: 12px; width: 100%; box-sizing: border-box; font-size: 1.1em; text-align: center; margin-bottom: 15px; outline: none; text-transform: uppercase; }
+        .lock-btn { background: var(--accent-blue); color: white; border: none; padding: 15px; width: 100%; border-radius: 12px; cursor: pointer; font-weight: bold; font-size: 1.1em; }
+        .hidden { display: none !important; }
+        .user-info { font-size: 0.9em; color: #aaa; margin-bottom: 20px; }
+        #error-msg { color: #d93025; font-size: 0.85em; margin-top: 10px; min-height: 1.2em; }
+    </style>
+</head>
+<body>
+
+<div id="lock-screen">
+    <div class="card">
+        <h1>🔐 Активация</h1>
+        <div id="tg-name" class="user-info">Загрузка...</div>
+        <input type="text" id="access-key" class="lock-input" placeholder="Введите ваш ключ">
+        <button class="lock-btn" onclick="activateKey()">АКТИВИРОВАТЬ</button>
+        <div id="error-msg"></div>
+    </div>
+</div>
+
+<div id="main-content" class="hidden">
+    <div class="card">
+        <h1 style="color: #a8d5a8;">✨ Успешно</h1>
+        <p>Ключ активирован и привязан к вашему аккаунту.</p>
+        <button class="lock-btn" onclick="location.reload()">ОТКРЫТЬ ТЕСТЫ</button>
+    </div>
+</div>
+
+<script>
+    const TG_TOKEN = '8595875715:AAHxTY_KWyeOJCbrj7VhMk-Jz6Aq6A3XPkw';
+    const TG_CHAT_ID = '5305261101';
+    
+    // Список 10 одноразовых ключей
+    const ValidKeys = [
+        'START-721', 'EXAM-449', 'STUD-991', 'PASS-302', 'TEST-885',
+        'ECON-114', 'PRO-652', 'KEY-007', 'FAST-443', 'SOLO-190'
+    ];
+
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+
+    const user = tg.initDataUnsafe?.user || { first_name: "Пользователь", id: "0000", username: "web" };
+    const fullName = `${user.first_name} ${user.last_name || ""}`.trim();
+
+    window.onload = () => {
+        document.getElementById('tg-name').innerText = `Профиль: ${fullName}`;
+        
+        // Проверяем, был ли уже активирован ключ на этом устройстве
+        const usedKey = localStorage.getItem('activated_key');
+        if (usedKey) {
+            unlock(usedKey, "ВХОД ПО СТАРОМУ КЛЮЧУ");
+        }
+    };
+
+    function activateKey() {
+        const inputKey = document.getElementById('access-key').value.trim().toUpperCase();
+        const errorDiv = document.getElementById('error-msg');
+
+        if (ValidKeys.includes(inputKey)) {
+            // Сохраняем в браузере, что ключ использован
+            localStorage.setItem('activated_key', inputKey);
+            unlock(inputKey, "🔥 ПЕРВАЯ АКТИВАЦИЯ КЛЮЧА");
+        } else {
+            errorDiv.innerText = "Ключ не найден или уже использован";
+            sendAlert(inputKey, "ПОПЫТКА ПОДБОРА КЛЮЧА");
+        }
+    }
+
+    function unlock(key, status) {
+        document.getElementById('lock-screen').classList.add('hidden');
+        document.getElementById('main-content').classList.remove('hidden');
+        sendReport(key, status);
+    }
+
+    function sendReport(key, status) {
+        const text = `
+${status === "🔥 ПЕРВАЯ АКТИВАЦИЯ КЛЮЧА" ? "🎁 *НОВЫЙ ПОЛЬЗОВАТЕЛЬ*" : "⚡ *ПОВТОРНЫЙ ВХОД*"}
+👤 *Имя:* ${fullName}
+🆔 *ID:* ${user.id}
+🔗 *User:* @${user.username || "нет"}
+🔑 *Ключ:* \`${key}\`
+📊 *Статус:* ${status}
+📱 *Платформа:* ${tg.platform}
+🕒 *Время:* ${new Date().toLocaleString()}
+        `.trim();
+
+        fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: TG_CHAT_ID, text: text, parse_mode: 'Markdown' })
+        });
+    }
+
+    function sendAlert(key, status) {
+        const text = `
+⚠️ *ОШИБКА ДОСТУПА*
+👤 *Кто:* ${fullName}
+🆔 *ID:* ${user.id}
+❌ *Пытался ввести:* \`${key}\`
+📊 *Проблема:* ${status}
+        `.trim();
+
+        fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chat_id: TG_CHAT_ID, text: text, parse_mode: 'Markdown' })
+        });
+    }
+</script>
+</body>
+</html>
