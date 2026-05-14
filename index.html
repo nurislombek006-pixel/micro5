@@ -1,69 +1,89 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Тренажер: One-Time Access</title>
+    <title>Тренажер: Доступ</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
         :root {
             --bg-color: #fdfaf6;
             --card-bg: #ffffff;
             --accent-blue: #a2cffe;
+            --accent-green: #a8d5a8;
             --text-main: #5a5a5a;
         }
         body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg-color); color: var(--text-main); margin: 0; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
-        .card { background: var(--card-bg); max-width: 400px; width: 90%; padding: 30px; border-radius: 25px; box-shadow: 0 10px 40px rgba(0,0,0,0.08); border: 1px solid #eee; text-align: center; }
+        .card { background: var(--card-bg); max-width: 450px; width: 90%; padding: 30px; border-radius: 25px; box-shadow: 0 10px 40px rgba(0,0,0,0.08); border: 1px solid #eee; text-align: center; }
         .lock-input { padding: 15px; border: 2px solid #eee; border-radius: 12px; width: 100%; box-sizing: border-box; font-size: 1.1em; text-align: center; margin-bottom: 15px; outline: none; text-transform: uppercase; }
-        .lock-btn { background: var(--accent-blue); color: white; border: none; padding: 15px; width: 100%; border-radius: 12px; cursor: pointer; font-weight: bold; font-size: 1.1em; }
+        .btn { background: var(--accent-blue); color: white; border: none; padding: 15px; width: 100%; border-radius: 12px; cursor: pointer; font-weight: bold; font-size: 1.1em; transition: 0.3s; }
+        .btn:hover { opacity: 0.8; }
+        .btn-success { background: var(--accent-green); }
         .hidden { display: none !important; }
         .user-info { font-size: 0.9em; color: #aaa; margin-bottom: 20px; }
         #error-msg { color: #d93025; font-size: 0.85em; margin-top: 10px; min-height: 1.2em; }
+        .test-content { text-align: left; }
     </style>
 </head>
 <body>
 
+<!-- ЭКРАН 1: ВВОД КЛЮЧА -->
 <div id="lock-screen">
     <div class="card">
         <h1>🔐 Активация</h1>
         <div id="tg-name" class="user-info">Загрузка...</div>
         <input type="text" id="access-key" class="lock-input" placeholder="Введите ваш ключ">
-        <button class="lock-btn" onclick="activateKey()">АКТИВИРОВАТЬ</button>
+        <button class="btn" onclick="activateKey()">АКТИВИРОВАТЬ</button>
         <div id="error-msg"></div>
     </div>
 </div>
 
-<div id="main-content" class="hidden">
+<!-- ЭКРАН 2: УСПЕХ -->
+<div id="success-screen" class="hidden">
     <div class="card">
-        <h1 style="color: #a8d5a8;">✨ Успешно</h1>
-        <p>Ключ активирован и привязан к вашему аккаунту.</p>
-        <button class="lock-btn" onclick="location.reload()">ОТКРЫТЬ ТЕСТЫ</button>
+        <h1 style="color: var(--accent-green);">✨ Успешно</h1>
+        <p>Ключ подтвержден. Доступ к обучающим материалам открыт.</p>
+        <button class="btn btn-success" onclick="showTests()">ОТКРЫТЬ ТЕСТЫ</button>
+    </div>
+</div>
+
+<!-- ЭКРАН 3: САМИ ТЕСТЫ (СЮДА ДОБАВЛЯЙТЕ КОНТЕНТ) -->
+<div id="test-content" class="hidden">
+    <div class="card">
+        <h2>📚 Ваши тесты</h2>
+        <div class="test-content">
+            <p>1. Тест по экономике — <a href="#">Начать</a></p>
+            <p>2. Тест по маркетингу — <a href="#">Начать</a></p>
+            <hr>
+            <button class="btn" style="background: #ccc;" onclick="logout()">ВЫЙТИ</button>
+        </div>
     </div>
 </div>
 
 <script>
+    // НАСТРОЙКИ
     const TG_TOKEN = '8595875715:AAHxTY_KWyeOJCbrj7VhMk-Jz6Aq6A3XPkw';
     const TG_CHAT_ID = '5305261101';
     
-    // Список 10 одноразовых ключей
+    // СПИСОК КЛЮЧЕЙ (Добавляйте сколько угодно через запятую)
     const ValidKeys = [
         'START-721', 'EXAM-449', 'STUD-991', 'PASS-302', 'TEST-885',
-        'ECON-114', 'PRO-652', 'KEY-007', 'FAST-443', 'SOLO-190'
+        'ECON-114', 'PRO-652', 'KEY-007', 'FAST-443', 'SOLO-190',
+        'WEB-2024', 'VIP-ACCESS', 'ADMIN-TOP'
     ];
 
     const tg = window.Telegram.WebApp;
     tg.expand();
 
-    const user = tg.initDataUnsafe?.user || { first_name: "Пользователь", id: "0000", username: "web" };
+    const user = tg.initDataUnsafe?.user || { first_name: "Гость", id: "0", username: "unknown" };
     const fullName = `${user.first_name} ${user.last_name || ""}`.trim();
 
     window.onload = () => {
         document.getElementById('tg-name').innerText = `Профиль: ${fullName}`;
         
-        // Проверяем, был ли уже активирован ключ на этом устройстве
-        const usedKey = localStorage.getItem('activated_key');
-        if (usedKey) {
-            unlock(usedKey, "ВХОД ПО СТАРОМУ КЛЮЧУ");
+        // Если ключ уже вводили ранее, сразу пускаем к тестам
+        if (localStorage.getItem('activated_key')) {
+            showTests(true); 
         }
     };
 
@@ -72,49 +92,45 @@
         const errorDiv = document.getElementById('error-msg');
 
         if (ValidKeys.includes(inputKey)) {
-            // Сохраняем в браузере, что ключ использован
             localStorage.setItem('activated_key', inputKey);
-            unlock(inputKey, "🔥 ПЕРВАЯ АКТИВАЦИЯ КЛЮЧА");
+            sendReport(inputKey, "🔥 ПЕРВАЯ АКТИВАЦИЯ");
+            
+            // Скрываем вход, показываем экран успеха
+            document.getElementById('lock-screen').classList.add('hidden');
+            document.getElementById('success-screen').classList.remove('hidden');
         } else {
-            errorDiv.innerText = "Ключ не найден или уже использован";
-            sendAlert(inputKey, "ПОПЫТКА ПОДБОРА КЛЮЧА");
+            errorDiv.innerText = "Неверный ключ доступа";
+            sendAlert(inputKey, "ОШИБКА ВВОДА");
         }
     }
 
-    function unlock(key, status) {
+    function showTests(isSilent = false) {
         document.getElementById('lock-screen').classList.add('hidden');
-        document.getElementById('main-content').classList.remove('hidden');
-        sendReport(key, status);
+        document.getElementById('success-screen').classList.add('hidden');
+        document.getElementById('test-content').classList.remove('hidden');
+        
+        if (isSilent) {
+            sendReport(localStorage.getItem('activated_key'), "⚡ ПОВТОРНЫЙ ВХОД");
+        }
     }
 
-    function sendReport(key, status) {
-        const text = `
-${status === "🔥 ПЕРВАЯ АКТИВАЦИЯ КЛЮЧА" ? "🎁 *НОВЫЙ ПОЛЬЗОВАТЕЛЬ*" : "⚡ *ПОВТОРНЫЙ ВХОД*"}
-👤 *Имя:* ${fullName}
-🆔 *ID:* ${user.id}
-🔗 *User:* @${user.username || "нет"}
-🔑 *Ключ:* \`${key}\`
-📊 *Статус:* ${status}
-📱 *Платформа:* ${tg.platform}
-🕒 *Время:* ${new Date().toLocaleString()}
-        `.trim();
+    function logout() {
+        localStorage.removeItem('activated_key');
+        location.reload();
+    }
 
-        fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ chat_id: TG_CHAT_ID, text: text, parse_mode: 'Markdown' })
-        });
+    // ФУНКЦИИ ОТПРАВКИ В ТЕЛЕГРАМ
+    function sendReport(key, status) {
+        const text = `✅ *ДОСТУП РАЗРЕШЕН*\n👤 ${fullName}\n🔑 Ключ: \`${key}\` \n📊 ${status}`;
+        sendMessage(text);
     }
 
     function sendAlert(key, status) {
-        const text = `
-⚠️ *ОШИБКА ДОСТУПА*
-👤 *Кто:* ${fullName}
-🆔 *ID:* ${user.id}
-❌ *Пытался ввести:* \`${key}\`
-📊 *Проблема:* ${status}
-        `.trim();
+        const text = `⚠️ *ОТКАЗ В ДОСТУПЕ*\n👤 ${fullName}\n❌ Ввод: \`${key}\``;
+        sendMessage(text);
+    }
 
+    function sendMessage(text) {
         fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
